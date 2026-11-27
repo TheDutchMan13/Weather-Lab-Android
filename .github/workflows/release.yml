@@ -30,7 +30,7 @@ jobs:
             *) echo "::error::Release only runs for a v* tag. Push a tag such as v0.7.26 instead."; exit 1 ;;
           esac
       - name: Get the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check the signing secrets are set
         env:
@@ -47,7 +47,7 @@ jobs:
           done
 
       - name: Set up Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
@@ -59,12 +59,12 @@ jobs:
           if [ -z "$SM" ]; then SM="$(find "$SDK" -name sdkmanager -path '*bin*' 2>/dev/null | head -1)"; fi
           if [ -z "$SM" ]; then echo "No sdkmanager found on this runner."; exit 1; fi
           yes | "$SM" --licenses > /dev/null || true
-          "$SM" "platforms;android-35" "build-tools;35.0.0"
+          "$SM" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.13"
 
       - name: Write the signing key
         env:

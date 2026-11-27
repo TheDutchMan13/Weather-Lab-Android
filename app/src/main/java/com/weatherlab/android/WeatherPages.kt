@@ -674,6 +674,16 @@ fun StationPage(address: String, token: String) {
 
 private val APP_NEWS = listOf(
     NewsEntry(
+        "0.7.36", "November 26, 2026",
+        listOf(
+            "Security fixes from an audit of the app.",
+            "The phone and the watch never send your token over the network any more. Before, if Weather Lab answered a signed request with \"not allowed\", they tried once more with the token itself, so a device on the same Wi-Fi pretending to be Weather Lab could read it. Weather Lab on your PC must now be 0.37.59 or newer.",
+            "The watch keeps the address and token encrypted, as the phone already did.",
+            "Updated the Android, Wear OS and Compose libraries to current versions.",
+            "Weather Lab 0.37.67 on your PC has its own security fixes. Updating it is recommended.",
+        ),
+    ),
+    NewsEntry(
         "0.7.35", "November 13, 2026",
         listOf(
             "A welcome screen for first-time setup, with a sky that matches the time of day. It shows only until the phone is connected to Weather Lab on your PC, then takes you to the connection fields.",

@@ -1,0 +1,12 @@
+# Weekly pull requests for new versions of the GitHub Actions and the Android libraries (0.7.36).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

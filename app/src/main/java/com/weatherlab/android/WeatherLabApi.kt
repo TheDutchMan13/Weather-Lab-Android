@@ -257,13 +257,14 @@ class WeatherLabApi(
      *  Thread-safe: snapshot() asks for several answers at once (0.7.32). */
     val recorded: MutableMap<String, String> = java.util.Collections.synchronizedMap(linkedMapOf())
 
-    /** One request. The connection is not disconnected after a full read, so Android reuses the socket (0.7.32). */
-    private fun send(path: String, signed: Boolean): Pair<Int, String> {
+    /** One request, always signed (0.7.36): the token itself never goes over the network, not even to an older PC.
+     *  The connection is not disconnected after a full read, so Android reuses the socket (0.7.32). */
+    private fun send(path: String): Pair<Int, String> {
         val conn = URL(base + path).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 5000
             conn.readTimeout = 8000
-            if (signed) RequestSigner.sign(conn, token, path) else conn.setRequestProperty("Authorization", "Bearer $token")
+            RequestSigner.sign(conn, token, path)
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             return code to stream?.bufferedReader()?.use { it.readText() }.orEmpty()
@@ -276,21 +277,9 @@ class WeatherLabApi(
     private fun get(path: String): JSONObject {
         // Built from saved answers (offline mode): no network.
         if (saved != null) return JSONObject(saved[path] ?: throw ApiException("Not saved.", 0))
-        var signed = !SignMemory.oldPc(base)
-        var answer: Pair<Int, String>
+        val answer: Pair<Int, String>
         try {
-            answer = send(path, signed)
-            // A Weather Lab older than 0.37.59 doesn't know signed requests and answers 401. Ask once with the token
-            // instead, but only until this phone has seen that PC accept a signed request: after that, a 401 is never
-            // a reason to send the token in the open.
-            if (signed && answer.first == 401 && !SignMemory.signedOk(base)) {
-                val plain = send(path, false)
-                if (plain.first != 401) {
-                    SignMemory.markOldPc(base)
-                    answer = plain
-                    signed = false
-                }
-            }
+            answer = send(path)
         } catch (e: java.io.IOException) {
             if (useSaved) PageCache.load(base, path)?.let { (held, at) ->
                 synchronized(this) { savedAt = savedAt?.let { minOf(it, at) } ?: at }
@@ -299,14 +288,16 @@ class WeatherLabApi(
             throw ApiException(networkProblem(e, base), 0)
         }
         val (code, text) = answer
-        if (signed && code in 200..299) SignMemory.markSignedOk(base)
         val json = try {
             if (text.isBlank()) JSONObject() else JSONObject(text)
         } catch (e: org.json.JSONException) {
             throw ApiException("Weather Lab sent an answer this app couldn't read. Update Weather Lab on your PC and this app to the newest versions.", code)
         }
         if (code !in 200..299) {
-            throw ApiException(json.optString("error", "Weather Lab answered with status $code."), code)
+            val said = json.optString("error", "Weather Lab answered with status $code.")
+            // Weather Lab before 0.37.59 doesn't know signed requests; the app no longer falls back to sending the
+            // token itself (0.7.36), so say how to fix it.
+            throw ApiException(if (code == 401 && !said.contains("clock")) "$said $OLD_PC_HINT" else said, code)
         }
         if (path in SAVED_PATHS) recorded[path] = text
         if (useSaved) PageCache.save(base, path, text)
@@ -909,6 +900,8 @@ class WeatherLabApi(
             "/api/v1/status", "/api/v1/current", "/api/v1/today", "/api/v1/alerts", "/api/v1/history", "/api/v1/week",
             "/api/v1/storm", "/api/v1/tiles", "/api/v1/airport", "/api/v1/home",
         )
+
+        const val OLD_PC_HINT = "If Weather Lab on your PC is older than 0.37.59, update it."
 
         /** Accepts "192.168.1.50:8600", "http://192.168.1.50:8600" or a bare address, and returns "http://host:port". */
         fun normalise(address: String): String {

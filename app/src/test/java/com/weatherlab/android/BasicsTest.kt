@@ -63,4 +63,12 @@ class BasicsTest {
         assertEquals(DayPeriod.NIGHT, dayPeriod(21))
         assertEquals("Good morning.", dayPeriod(8).greeting)
     }
+
+    @Test
+    fun tokenIsNeverSentPlain() {
+        // 0.7.36: no fallback to "Authorization: Bearer <token>", so the token can't be read off the network.
+        val api = java.io.File("src/main/java/com/weatherlab/android/WeatherLabApi.kt").readText()
+        assertFalse(api.contains("Bearer"))
+        assertTrue(api.contains("RequestSigner.sign(conn, token, path)"))
+    }
 }
